@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { NINO_URL } from "@/lib/nino";
 import { redirect } from "next/navigation";
 import type { CSSProperties } from "react";
 import { ArrowLeft, ArrowUpRight, Lock, ShieldCheck } from "lucide-react";
@@ -119,10 +120,10 @@ export default async function LoginPage() {
             plain text with no pill or badge (owner, 2026-11-09: not "Developed by Nino", and no hotel name repeated). */}
         <p className="flex items-center justify-center gap-x-1.5 text-xs text-white/55">
           <span>{t("Hotel Management System")}</span>
-          <Link href="/nino" aria-label={`${t("Hotel Management System")} by Nino`} className="group -my-2 inline-flex min-h-10 items-center gap-1 rounded-sm transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold">
+          <a href={NINO_URL} target="_blank" rel="noopener noreferrer" aria-label={`${t("Hotel Management System")} by Nino`} className="group -my-2 inline-flex min-h-10 items-center gap-1 rounded-sm transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold">
             by <span className="font-semibold text-white/80 transition-colors group-hover:text-[#e2ba6e]">Nino</span>
             <ArrowUpRight className="size-3.5 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden="true" />
-          </Link>
+          </a>
         </p>
       </footer>
     </div>

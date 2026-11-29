@@ -20,6 +20,9 @@ const nextConfig: NextConfig = {
   // keep working. /api stays on both, so webhooks (nTZS payments) set up with the old address are never broken.
   async redirects() {
     return [
+      // The old in-app portfolio page is gone (owner, 2026-11-30): its address now forwards to the standalone portfolio.
+      { source: "/nino", destination: "https://www.casynino.com", permanent: true },
+      { source: "/nino/:path*", destination: "https://www.casynino.com", permanent: true },
       {
         source: "/:path((?!api/).*)",
         has: [{ type: "host", value: "vegas-os.vercel.app" }],

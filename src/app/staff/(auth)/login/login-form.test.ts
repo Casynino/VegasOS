@@ -123,9 +123,11 @@ describe("the sign-in page", () => {
     expect(LoginPage.length).toBe(0);
   });
 
-  it("has the quiet 'Hotel Management System by Nino' line to /nino at the bottom, not 'Developed by' and not the hotel's name again (owner, 2026-11-09)", async () => {
+  it("has the quiet 'Hotel Management System by Nino' line opening casynino.com in a new tab, not 'Developed by' and not the hotel's name again (owner, 2026-11-30)", async () => {
     const html = await page();
-    expect(html).toMatch(/<a[^>]*href="\/nino"[^>]*>/);
+    expect(html).toContain('href="https://www.casynino.com"');
+    expect(html).toContain('rel="noopener noreferrer"');
+    expect(html).not.toMatch(/href="\/nino"/);
     const words = text(html);
     expect(words).toContain("Hotel Management System by Nino");
     expect(words).not.toContain("Developed by");
