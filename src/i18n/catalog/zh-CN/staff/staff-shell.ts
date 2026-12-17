@@ -35,6 +35,7 @@ const catalog: Catalog = {
   "Enter a valid email address.": "请输入有效的电子邮箱地址。",
   "Enter your password.": "请输入密码。",
   "Incorrect email or password.": "邮箱或密码错误。",
+  "Sign-in is closed right now. Contact Nino.": "目前已关闭登录。请联系 Nino。",
   "Please sign in again.": "请重新登录。",
 
   // The full-screen app: how to put it on the home screen (install-app.tsx, words listed in install-words.ts)

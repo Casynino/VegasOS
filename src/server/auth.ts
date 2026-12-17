@@ -17,6 +17,25 @@ import { DEVELOPER_ONLY, DEVELOPER_ROLE_CODE, isDeveloperOnly, isRestaurantDevic
 
 export const STAFF_HINT_COOKIE = "vlh_staff";
 export { SESSION_COOKIE };
+
+/**
+ * STAFF LOCKDOWN (owner, 2026-12-17): while on, ONLY the Developer account may sign in or stay signed in. Every other
+ * account — all staff AND the shared restaurant screen — is treated as signed out on its very next request (a page
+ * reload signs them out) and a fresh sign-in is refused with "contact Nino" (see the sign-in action). The Developer
+ * keeps full use, including "work as someone" (that session's own account is still the Developer, so it passes this
+ * gate). Enforced in two places only: loadSession() below and the sign-in action. Nothing is ever deleted — turning
+ * it off restores everyone, and any session still valid resumes.
+ *
+ * ON by default: a one-line code switch, like the offline switch. To let everyone back in, flip STAFF_LOCKDOWN_DEFAULT
+ * to false (or set the env STAFF_LOCKDOWN=false). It is read through a function so a request — and the tests — can turn
+ * it on or off; the test suite runs with it OFF (vitest.config.ts) and one test turns it on.
+ */
+const STAFF_LOCKDOWN_DEFAULT = true;
+export function staffLockdownOn(): boolean {
+  const env = process.env.STAFF_LOCKDOWN;
+  return env === "false" ? false : env === "true" ? true : STAFF_LOCKDOWN_DEFAULT;
+}
+
 const SESSION_HOURS = 14; // covers a full reception shift
 /** The Developer account is more powerful, so its session is short: 4 hours at most, and 30 minutes without use ends it. */
 export const DEVELOPER_SESSION_HOURS = 4;
@@ -185,6 +204,10 @@ async function loadSession(): Promise<Loaded | null> {
   const { user } = session;
   const permissions = new Set(user.role.permissions.map((rp) => rp.permission.code as PermissionCode));
   const developer = user.role.code === DEVELOPER_ROLE_CODE;
+  // STAFF LOCKDOWN (see the switch at the top): only the Developer may be signed in. Anyone else — staff and the
+  // shared restaurant screen — is treated as signed out from here, so their next request / reload drops them to the
+  // sign-in page. The session row is left untouched (nothing deleted), so turning the switch off restores them.
+  if (!developer && staffLockdownOn()) return null;
   const device = !developer && isRestaurantDevice(permissions);
   // The Developer's session is short and ends when unused; the restaurant screen keeps a long one; anyone else is back to 14 hours.
   if (developer && (Date.now() > session.createdAt.getTime() + DEVELOPER_SESSION_HOURS * 3600_000 || Date.now() - session.lastSeenAt.getTime() > DEVELOPER_IDLE_MINUTES * 60_000)) { await endedByItself("session"); return null; }

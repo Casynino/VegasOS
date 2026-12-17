@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/server/db";
 import { audit } from "@/server/audit";
-import { createSession, destroySession, getCurrentUser, requestMeta } from "@/server/auth";
+import { createSession, destroySession, getCurrentUser, requestMeta, staffLockdownOn } from "@/server/auth";
 import { afterTheAnswer, authenticate, DEVELOPER_LANDING, recordFailedSignIn } from "@/server/services/auth-login";
 import { endWorkAs } from "@/server/services/work-as";
 import { rateLimit } from "@/server/rate-limit";
@@ -47,6 +47,13 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
     // the same time for a real account and for an unknown email. The visitor is told the same thing whatever went wrong — never a clue on screen.
     await afterTheAnswer(() => recordFailedSignIn(result, ipAddress));
     return { error: t("Incorrect email or password."), email };
+  }
+
+  // STAFF LOCKDOWN (owner, 2026-12-17): the password is right, but only the Developer may sign in right now. Everyone
+  // else is told to contact Nino and no session is created. Their existing cookie (if any) is left alone — it is
+  // already inert (loadSession refuses it). Turn the switch off in @/server/auth to let everyone back in.
+  if (result.accountType !== "DEVELOPER" && staffLockdownOn()) {
+    return { error: t("Sign-in is closed right now. Contact Nino."), email };
   }
 
   // One identity per browser: whatever session this browser held is ended before the new one starts.

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/headers", async () => {
   const m = await import("../support/developer");
@@ -736,5 +736,71 @@ describe("the visitor cannot tell the failures apart by the time they take", () 
     await signIn(`ghost-t-${Date.now()}@devtest.local`, "wrong-pass-1");
     const unknown = performance.now() - tU;
     expect(took).toBeGreaterThan(unknown * 0.3);
+  });
+});
+
+// ───────────────────────────────────────────── staff lockdown (owner, 2026-12-17) ─────────────────────────────────────────────
+/**
+ * While the lockdown switch is on (STAFF_LOCKDOWN env, read by staffLockdownOn()), ONLY the Developer may sign in or
+ * stay signed in. Everyone else is refused at the door with "contact Nino", and anyone already signed in is treated as
+ * signed out on their very next request — the session row is left untouched (nothing deleted). The Developer keeps full
+ * use, including "work as someone". Proven here against the real database, with the switch turned on for these tests only.
+ */
+describe("staff lockdown: only the Developer may sign in or stay signed in", () => {
+  const CLOSED = "Sign-in is closed right now. Contact Nino.";
+  let screen: MadeUser; // the shared restaurant screen is "someone" too — it is locked out like any staff account
+  beforeAll(async () => { screen = await makeUser("RESTAURANT", { fullName: "Counter Screen" }); });
+  beforeEach(async () => {
+    vi.stubEnv("STAFF_LOCKDOWN", "true"); // turn the switch ON for this block only (the suite otherwise runs with it OFF)
+    await db.session.deleteMany({ where: { userId: screen.id } });
+  });
+  afterEach(() => { vi.unstubAllEnvs(); });
+
+  it("refuses every non-Developer sign-in — even with the right password — with 'contact Nino', and starts no session", async () => {
+    for (const u of [rec, boss, md, mgr, fin, screen]) {
+      browser.reset();
+      const { state, to } = await signIn(u.email, u.password);
+      expect(to, u.role).toBeNull();
+      expect(state, u.role).toEqual({ error: CLOSED, email: u.email });
+      expect(await sessionsOf(u.id), u.role).toHaveLength(0);
+      expect(browser.cookies.size, u.role).toBe(0);
+    }
+  });
+
+  it("still lets the Developer sign in, to the Developer console", async () => {
+    const { state, to } = await signIn(dev.email, dev.password);
+    expect(state).toBeUndefined();
+    expect(to).toBe("/staff/developer");
+    expect(await sessionsOf(dev.id)).toHaveLength(1);
+    expect((await getCurrentUser())?.actorType).toBe("DEVELOPER");
+  });
+
+  it("signs out a non-Developer already signed in — on their next request — without deleting the session row", async () => {
+    for (const u of [rec, boss, md, mgr, fin, screen]) {
+      browser.reset();
+      await makeSession(u.id); // a real, unexpired session + cookie, as if signed in before the lockdown
+      expect(await getCurrentUser(), u.role).toBeNull(); // the reload drops them to the sign-in page
+      expect(await sessionsOf(u.id), `${u.role}: the row is kept, just inert`).toHaveLength(1);
+    }
+  });
+
+  it("keeps the Developer signed in, and keeps 'work as someone' working", async () => {
+    browser.reset();
+    await makeSession(dev.id);
+    expect((await getCurrentUser())?.id).toBe(dev.id);
+    // working as a receptionist: the screen is hers, the identity is still the Developer's — the gate looks at the session's OWN account
+    await db.session.update({ where: { tokenHash: sha256(browser.sessionToken!) }, data: { workAsUserId: rec.id, workAsStartedAt: new Date() } });
+    const me = (await getCurrentUser())!;
+    expect([me.id, me.actorId, me.actorType, me.workAs?.developerId]).toEqual([rec.id, dev.id, "DEVELOPER", dev.id]);
+  });
+
+  it("is only the switch: with it off, staff sign in and stay signed in exactly as before", async () => {
+    vi.stubEnv("STAFF_LOCKDOWN", "false");
+    browser.reset();
+    expect((await signIn(rec.email, rec.password)).to).toBe("/staff");
+    expect((await getCurrentUser())?.id).toBe(rec.id);
+    browser.reset();
+    await makeSession(boss.id);
+    expect((await getCurrentUser())?.id).toBe(boss.id);
   });
 });
