@@ -7,7 +7,7 @@ import { NextResponse, type NextRequest } from "next/server";
  * deleted. To bring the system back online: set OFFLINE to false AND restore the original matcher at the bottom of
  * this file (both are swapped together — `git revert` of the offline commit also does both).
  */
-const OFFLINE = true;
+const OFFLINE = false;
 const OFFLINE_MESSAGE = "The system is offline.";
 const OFFLINE_SUB = "Contact Nino.";
 
@@ -144,14 +144,9 @@ export function proxy(request: NextRequest) {
   return res;
 }
 
-// While the system is OFFLINE the proxy must run on EVERY route (the normal matcher below only covers some of them),
-// so nothing slips through. To bring the system back online, set OFFLINE = false above and restore the ORIGINAL
-// matcher kept in the comment underneath this one.
-export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
-};
-
-/* ORIGINAL MATCHER — when bringing the system back online, replace the catch-all config above with this one:
+// Normal (online) matcher: the proxy runs only where it has work — the staff area, the website (served per
+// language) and the guest/report links. To take the system OFFLINE again, set OFFLINE = true above AND swap this
+// config for the catch-all kept in the comment underneath, so the offline page covers EVERY route (assets aside).
 export const config = {
   matcher: [
     "/staff/:path*", "/admin/:path*", "/manager/:path*", "/reception/:path*", "/finance/:path*", "/admin", "/manager", "/reception", "/finance",
@@ -163,5 +158,11 @@ export const config = {
     "/b/:path*", "/order/:path*", "/order", "/pay/:path*", "/stay/:path*", "/r/:path*", "/spin/:path*", "/t/:path*", "/thanks/:path*",
     "/staff-report/:path*", "/shift-report/:path*", "/daily-report/:path*",
   ],
+};
+
+/* OFFLINE MATCHER — when taking the system offline (OFFLINE = true above), replace the config above with this one so
+   the offline page runs on EVERY route, not just the ones listed above:
+export const config = {
+  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
 };
 */
