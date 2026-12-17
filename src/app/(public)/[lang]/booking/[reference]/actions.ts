@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { requestMeta } from "@/server/auth";
 import { runAction, type ActionResult } from "@/server/errors";
+import { assertGuestActionsOpen } from "@/server/guest-lockdown";
 import { parseInput } from "@/server/validation";
 import { payBookingOnline } from "@/server/services/online-pay";
 import { db } from "@/server/db";
@@ -15,6 +16,7 @@ const Pay = z.object({ phone: z.string().trim().min(9, msg("Enter your mobile-mo
 /** "Pay online" from the booking's private page (bound to its link): what is owed, worked out on the server. Returns the payment page. */
 export async function payBookingOnlineAction(link: z.input<typeof Link>, input: z.input<typeof Pay>): Promise<ActionResult<{ pay: string }>> {
   return runAction(async () => {
+    assertGuestActionsOpen();
     const { ipAddress } = await requestMeta();
     const l = parseInput(Link, link), d = parseInput(Pay, input);
     const r = await payBookingOnline(l.reference, l.token, { phone: d.phone, clientKey: d.clientKey, ip: ipAddress });

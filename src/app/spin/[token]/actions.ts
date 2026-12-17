@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { getCurrentUser, requestMeta } from "@/server/auth";
 import { AppError, runAction, type ActionResult } from "@/server/errors";
+import { assertGuestActionsOpen } from "@/server/guest-lockdown";
 import { rateLimit } from "@/server/rate-limit";
 import { parseInput } from "@/server/validation";
 import { beginSpin, sendGifts, spinOnce, type SpinOutcome } from "@/server/services/spin";
@@ -20,6 +21,7 @@ async function guestOnly() {
 /** One spin of the room's wheel — for whoever is checked in to that room now (found on the server, never sent by the phone). */
 export async function spinAction(input: z.input<typeof Spin>): Promise<ActionResult<SpinOutcome>> {
   return runAction(async () => {
+    assertGuestActionsOpen();
     const { ipAddress } = await requestMeta();
     // Guests on the hotel Wi-Fi share one address: a loose limit per address, the real one per room card.
     await rateLimit(`spin-ip:${ipAddress ?? "unknown"}`, 120, 600);
@@ -36,6 +38,7 @@ export async function spinAction(input: z.input<typeof Spin>): Promise<ActionRes
  */
 export async function sendGiftsAction(input: z.input<typeof Send>): Promise<ActionResult<{ sent: number; skipped: number; orderNumber: string | null }>> {
   return runAction(async () => {
+    assertGuestActionsOpen();
     const { ipAddress } = await requestMeta();
     await rateLimit(`spin-ip:${ipAddress ?? "unknown"}`, 120, 600);
     const d = parseInput(Send, input);

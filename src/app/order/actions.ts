@@ -6,6 +6,7 @@ import { z } from "zod";
 import { msg } from "@/i18n/msg";
 import { requestMeta } from "@/server/auth";
 import { runAction, type ActionResult } from "@/server/errors";
+import { assertGuestActionsOpen } from "@/server/guest-lockdown";
 import { rateLimit } from "@/server/rate-limit";
 import { parseInput } from "@/server/validation";
 import { identifyCustomer, placeOnlineOrder } from "@/server/services/online-orders";
@@ -40,6 +41,7 @@ export type PlacedOrder = { number: string; track: string; pay: string | null; p
 /** A public customer orders from the menu (website or public menu QR): one order, straight to reception and the kitchen. */
 export async function placeOnlineOrderAction(input: z.input<typeof Order>): Promise<ActionResult<PlacedOrder>> {
   return runAction(async () => {
+    assertGuestActionsOpen();
     const { ipAddress } = await requestMeta();
     // Guests on the hotel / restaurant Wi-Fi share one address: a loose limit for it, a tighter one per phone (and each
     // phone can send only a few orders in half an hour — see placeOnlineOrder).
@@ -69,6 +71,7 @@ const PayOrder = z.object({
 /** "Pay online" for an order already placed (its own page): the payment page to go to. */
 export async function payOrderOnlineAction(input: z.input<typeof PayOrder>): Promise<ActionResult<{ pay: string }>> {
   return runAction(async () => {
+    assertGuestActionsOpen();
     const { ipAddress } = await requestMeta();
     const d = parseInput(PayOrder, input);
     const r = await payOrderOnline(d.token, { phone: d.phone, clientKey: d.clientKey, ip: ipAddress });
@@ -93,6 +96,7 @@ const More = z.object({
 /** The customer adds more to their own open order (from their order link): same order, the kitchen gets the new items. */
 export async function addItemsByTrackAction(input: z.input<typeof More>): Promise<ActionResult<{ total: number }>> {
   return runAction(async () => {
+    assertGuestActionsOpen();
     const { ipAddress } = await requestMeta();
     await rateLimit(`order-more:${ipAddress ?? "unknown"}`, 120, 600); // guests on the Wi-Fi share one address
     const d = parseInput(More, input);

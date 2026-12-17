@@ -4,6 +4,7 @@ import { orderCustomerName } from "@/server/services/online-orders";
 import { z } from "zod";
 import { getCurrentUser, requestMeta } from "@/server/auth";
 import { AppError, runAction, type ActionResult } from "@/server/errors";
+import { assertGuestActionsOpen } from "@/server/guest-lockdown";
 import { rateLimit } from "@/server/rate-limit";
 import { parseInput } from "@/server/validation";
 import { msg } from "@/i18n/msg";
@@ -96,6 +97,7 @@ export async function qrQuoteAction(token: string, input: z.input<typeof Quote>)
  */
 export async function qrBookAction(token: string, input: z.input<typeof Book>): Promise<ActionResult<QrBooked>> {
   return runAction(async () => {
+    assertGuestActionsOpen();
     const t = parseInput(Token, token), d = parseInput(Book, input);
     if (d.website) throw new AppError("We couldn’t process this request. Please call us to book.", "VALIDATION");
     const v = await visitOf(d.visitor);
@@ -122,6 +124,7 @@ export async function qrBookingStatusAction(token: string, link: z.input<typeof 
 /** "Pay now" from the confirmation: what is still owed, worked out on the server. Returns the payment page's token. */
 export async function qrPayNowAction(token: string, link: z.input<typeof Link>, input: z.input<typeof Pay>): Promise<ActionResult<{ pay: string }>> {
   return runAction(async () => {
+    assertGuestActionsOpen();
     const t = parseInput(Token, token), l = parseInput(Link, link), d = parseInput(Pay, input);
     const { ipAddress } = await requestMeta();
     const r = await qrPayNow(t, l.ref, l.key, { phone: d.phone, clientKey: d.clientKey, ip: ipAddress });

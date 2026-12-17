@@ -11,9 +11,10 @@ export default defineConfig({
     },
   },
   test: {
-    // The whole suite tests the NORMAL (unlocked) behaviour; the staff-lockdown switch is read from this env, so it is
-    // OFF here and one test (developer-login) turns it on with vi.stubEnv to prove the lockdown.
-    env: { STAFF_LOCKDOWN: "false" },
+    // The whole suite tests the NORMAL (unlocked) behaviour; the staff- and guest-lockdown switches are read from these
+    // env vars, so both are OFF here and one test each (developer-login / guest-lockdown) turns its switch on with
+    // vi.stubEnv to prove the lockdown.
+    env: { STAFF_LOCKDOWN: "false", GUEST_LOCKDOWN: "false" },
     projects: [
       {
         extends: true,
@@ -26,7 +27,7 @@ export default defineConfig({
           include: ["tests/integration/**/*.test.ts"],
           environment: "node",
           globalSetup: ["tests/support/global-setup.ts"],
-          env: { DATABASE_URL: TEST_DB, DIRECT_URL: "", STAFF_LOCKDOWN: "false" },
+          env: { DATABASE_URL: TEST_DB, DIRECT_URL: "", STAFF_LOCKDOWN: "false", GUEST_LOCKDOWN: "false" },
           fileParallelism: false,
           testTimeout: 30_000,
           hookTimeout: 120_000,

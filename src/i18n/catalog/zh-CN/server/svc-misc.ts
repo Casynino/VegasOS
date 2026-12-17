@@ -5,6 +5,9 @@ import type { Catalog } from "../../../translate";
 // (stay-bill.ts), the hotel weather (weather.ts), staff activity (staff-performance.ts) and the handover money text
 // (guest-balances.ts). Field-error words ("Required", "Invalid"…) are shown next to the form field.
 const catalog: Catalog = {
+  // Guest lockdown (guest-lockdown.ts): booking / ordering / payment temporarily closed to the public
+  "This is temporarily unavailable right now. Please contact the hotel.": "此功能暂时无法使用，请联系酒店。",
+
   // Field errors
   "Required": "必填",
   "Invalid": "无效",

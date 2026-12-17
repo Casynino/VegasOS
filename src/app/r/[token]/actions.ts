@@ -4,6 +4,7 @@ import { z } from "zod";
 import { msg } from "@/i18n/msg";
 import { requestMeta } from "@/server/auth";
 import { AppError, runAction, type ActionResult } from "@/server/errors";
+import { assertGuestActionsOpen } from "@/server/guest-lockdown";
 import { assertCanPayOnline, payForNewOrder, payStayBillOnline } from "@/server/services/online-pay";
 import { rateLimit } from "@/server/rate-limit";
 import { parseInput } from "@/server/validation";
@@ -24,6 +25,7 @@ const Order = z.object({
 /** An order from the room's QR: for whoever is checked in to that room now (found on the server). */
 export async function placeRoomQrOrderAction(input: z.input<typeof Order>): Promise<ActionResult<{ number: string; total: number; track: string | null; pay: string | null; payError: string | null }>> {
   return runAction(async () => {
+    assertGuestActionsOpen();
     const { ipAddress } = await requestMeta();
     // Guests on the hotel Wi-Fi share one address: a loose limit per address, the real one per room card.
     await rateLimit(`room-qr-order-ip:${ipAddress ?? "unknown"}`, 60, 600);
@@ -51,6 +53,7 @@ const Ask = z.object({
 /** The guest asks reception for something (towels, cleaning, a repair…) — it lands on Requests for someone to accept. */
 export async function askFromRoomQrAction(input: z.input<typeof Ask>): Promise<ActionResult<{ id: string }>> {
   return runAction(async () => {
+    assertGuestActionsOpen();
     const { ipAddress } = await requestMeta();
     // Guests on the hotel Wi-Fi share one address: a loose limit per address, the real one per stay link / room card.
     await rateLimit(`room-qr-ask-ip:${ipAddress ?? "unknown"}`, 60, 600);
@@ -66,6 +69,7 @@ const PayBill = z.object({ phone: z.string().trim().min(9, msg("Enter your mobil
 /** "Pay online" for the bill of the guest staying in this room (from the room's QR card): what is owed, worked out on the server. */
 export async function payRoomBillOnlineAction(token: string, input: z.input<typeof PayBill>): Promise<ActionResult<{ pay: string }>> {
   return runAction(async () => {
+    assertGuestActionsOpen();
     const { ipAddress } = await requestMeta();
     const d = parseInput(PayBill, input);
     const r = await payStayBillOnline({ roomQrToken: z.string().regex(TOKEN).parse(token) }, { phone: d.phone, clientKey: d.clientKey, ip: ipAddress });

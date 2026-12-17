@@ -4,6 +4,7 @@ import { orderCustomerName } from "@/server/services/online-orders";
 import { z } from "zod";
 import { requestMeta } from "@/server/auth";
 import { AppError, runAction, type ActionResult } from "@/server/errors";
+import { assertGuestActionsOpen } from "@/server/guest-lockdown";
 import { rateLimit } from "@/server/rate-limit";
 import { parseInput } from "@/server/validation";
 import { createWebsiteMeetingBooking, meetingAvailability, submitMeetingRequest } from "@/server/services/booking-requests";
@@ -45,6 +46,7 @@ export type MeetingReceipt = { reference: string; manageToken: string; name: str
 /** "Book now": files a booking request; the hotel confirms it (it becomes a normal reservation of the meeting room). */
 export async function bookMeetingAction(input: z.input<typeof booking>): Promise<ActionResult<MeetingReceipt>> {
   return runAction(async () => {
+    assertGuestActionsOpen();
     const { ipAddress } = await requestMeta();
     if (input.website) throw new AppError("Please try again.");
     await rateLimit(`web-meeting-book:${ipAddress ?? "unknown"}`, 6, 600);
@@ -65,6 +67,7 @@ const payOnline = booking.extend({
 /** "Book & pay online": the meeting room is booked at once (held a short while) and the payment confirms it. Returns where to go next. */
 export async function payMeetingAction(input: z.input<typeof payOnline>): Promise<ActionResult<{ next: string }>> {
   return runAction(async () => {
+    assertGuestActionsOpen();
     const { ipAddress } = await requestMeta();
     if (input.website) throw new AppError("Please try again.");
     await rateLimit(`web-meeting-book:${ipAddress ?? "unknown"}`, 6, 600);

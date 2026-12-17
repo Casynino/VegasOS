@@ -4,6 +4,7 @@ import { z } from "zod";
 import { db } from "@/server/db";
 import { requestMeta } from "@/server/auth";
 import { AppError, runAction, type ActionResult } from "@/server/errors";
+import { assertGuestActionsOpen } from "@/server/guest-lockdown";
 import { rateLimit } from "@/server/rate-limit";
 import { parseInput } from "@/server/validation";
 import { createTransportRequest } from "@/server/services/transport";
@@ -36,6 +37,7 @@ export type TransportReceipt = { reference: string; name: string; service: strin
 /** A guest asks for transport — no account, no password. Starts PENDING; the hotel calls to confirm. */
 export async function requestTransportAction(input: z.input<typeof schema>): Promise<ActionResult<TransportReceipt>> {
   return runAction(async () => {
+    assertGuestActionsOpen();
     const { ipAddress } = await requestMeta();
     if (input.company) throw new AppError("Please try again.");
     await rateLimit(`web-transport:${ipAddress ?? "unknown"}`, 6, 600);
@@ -59,6 +61,7 @@ const Pay = z.object({ phone: z.string().trim().min(9, msg("Enter your mobile-mo
 /** "Pay online" for a website trip (bound to its private link): its price, worked out on the server. Returns the payment page. */
 export async function payTripOnlineAction(token: string, input: z.input<typeof Pay>): Promise<ActionResult<{ pay: string }>> {
   return runAction(async () => {
+    assertGuestActionsOpen();
     const { ipAddress } = await requestMeta();
     const d = parseInput(Pay, input);
     const r = await payTripOnline(z.string().regex(/^[A-Za-z0-9_-]{16,40}$/).parse(token), { phone: d.phone, clientKey: d.clientKey, ip: ipAddress });

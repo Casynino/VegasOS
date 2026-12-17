@@ -4,6 +4,7 @@ import { z } from "zod";
 import { db } from "@/server/db";
 import { requestMeta } from "@/server/auth";
 import { AppError, runAction, type ActionResult } from "@/server/errors";
+import { assertGuestActionsOpen } from "@/server/guest-lockdown";
 import { rateLimit } from "@/server/rate-limit";
 import { parseInput } from "@/server/validation";
 import { CONTACT_SUBJECTS } from "@/components/public/site-config";
@@ -24,6 +25,7 @@ const contactSchema = z
 
 export async function sendContactMessage(_prev: ActionResult<null> | undefined, formData: FormData): Promise<ActionResult<null>> {
   return runAction(async () => {
+    assertGuestActionsOpen();
     const { ipAddress } = await requestMeta();
     // Bots that fill the hidden field get a normal-looking response and nothing is stored.
     if (String(formData.get("hp_field") ?? "")) return null;

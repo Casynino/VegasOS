@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { requestMeta } from "@/server/auth";
 import { AppError, runAction, type ActionResult } from "@/server/errors";
+import { assertGuestActionsOpen } from "@/server/guest-lockdown";
 import { rateLimit } from "@/server/rate-limit";
 import { parseInput } from "@/server/validation";
 import { createWebsiteBooking, quoteSelection, type Selection } from "@/server/services/public-booking";
@@ -97,6 +98,7 @@ export async function reviewBookingAction(_prev: ActionResult<BookingReview> | u
 export async function confirmBookingAction(_prev: ActionResult<null> | undefined, formData: FormData): Promise<ActionResult<null>> {
   let target: string | null = null;
   const result = await runAction(async () => {
+    assertGuestActionsOpen();
     const { ipAddress } = await requestMeta();
     await rateLimit(`web-book:${ipAddress ?? "unknown"}`, 5, 600);
     const v = await parse(formData);
@@ -127,6 +129,7 @@ export async function confirmBookingAction(_prev: ActionResult<null> | undefined
 export async function payAndBookAction(_prev: ActionResult<null> | undefined, formData: FormData): Promise<ActionResult<null>> {
   let target: string | null = null;
   const result = await runAction(async () => {
+    assertGuestActionsOpen();
     const { ipAddress } = await requestMeta();
     await rateLimit(`web-book:${ipAddress ?? "unknown"}`, 5, 600);
     const v = await parse(formData);

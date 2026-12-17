@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { requestMeta } from "@/server/auth";
 import { runAction } from "@/server/errors";
+import { assertGuestActionsOpen } from "@/server/guest-lockdown";
 import { parseInput } from "@/server/validation";
 import { rateLimit } from "@/server/rate-limit";
 import { cancelCustomerPayment, customerPaymentByToken, retryCustomerPayment } from "@/server/services/online-pay";
@@ -36,6 +37,7 @@ export async function cancelPayAction(input: { token: string }) {
 /** "Try again": a new payment request for the same bill (optionally to another number). Returns its page. */
 export async function retryPayAction(input: { token: string; phone?: string; clientKey: string }) {
   return runAction(async () => {
+    assertGuestActionsOpen();
     const d = parseInput(z.object({ token: Token, phone: z.string().trim().max(30).optional(), clientKey: z.string().min(8).max(80) }), input);
     const { ipAddress } = await requestMeta();
     return retryCustomerPayment(d.token, { phone: d.phone || null, clientKey: d.clientKey, ip: ipAddress });

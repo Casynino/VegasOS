@@ -7,6 +7,7 @@ import { z } from "zod";
 import { msg } from "@/i18n/msg";
 import { requestMeta } from "@/server/auth";
 import { runAction, type ActionResult } from "@/server/errors";
+import { assertGuestActionsOpen } from "@/server/guest-lockdown";
 import { rateLimit } from "@/server/rate-limit";
 import { parseInput } from "@/server/validation";
 import { notifyOrderCustomer } from "@/server/services/online-orders";
@@ -80,6 +81,7 @@ const Order = z.object({
 /** An order from a table / the counter / the main restaurant QR — straight to the restaurant portal. */
 export async function placeTableOrderAction(input: z.input<typeof Order>): Promise<ActionResult<PlacedOrder>> {
   return runAction(async () => {
+    assertGuestActionsOpen();
     const { ipAddress } = await requestMeta();
     // Guests on the hotel / restaurant Wi-Fi share one address: a loose limit for it, a tighter one per place and phone
     // (and each phone can send only a few orders in half an hour — see placeLocationOrder).
@@ -103,6 +105,7 @@ const PayBill = z.object({ phone: z.string().trim().min(9, msg("Enter your mobil
 /** "Pay my bill online" at the table (this phone's seat): everything still due, worked out on the server. Returns the payment page. */
 export async function payTableBillOnlineAction(input: z.input<typeof PayBill>): Promise<ActionResult<{ pay: string }>> {
   return runAction(async () => {
+    assertGuestActionsOpen();
     const { ipAddress } = await requestMeta();
     const d = parseInput(PayBill, input);
     const r = await payTableBillOnline(await seatToken(), { phone: d.phone, clientKey: d.clientKey, ip: ipAddress });
